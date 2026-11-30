@@ -1,0 +1,44 @@
+version: 0.2
+
+env:
+  variables:
+    AWS_REGION: "eu-west-2"
+    AWS_ACCOUNT_ID: "820374639817"
+    ECR_REPOSITORY: "fastapi-aws-demo"
+    CONTAINER_NAME: "fastapi-container"
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+    commands:
+      - echo "Installing Python dependencies"
+      - pip install -r requirements.txt
+
+  pre_build:
+    commands:
+      - echo "Starting FastAPI for integration testing"
+      - nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/fastapi.log 2>&1 &
+      - python -c "import time,requests; url='http://127.0.0.1:8000/health'; [(time.sleep(2)) for _ in range(10) if not requests.get(url,timeout=2).ok]; r=requests.get(url,timeout=5); print(r.status_code,r.text); r.raise_for_status()"
+      - python -c "import requests; r=requests.get('http://127.0.0.1:8000/health'); print(r.status_code, r.text); r.raise_for_status()"
+      - echo "Authenticating with Amazon ECR"
+      - REPOSITORY_URI=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY
+      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-12)
+      - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+
+  build:
+    commands:
+      - echo "Building Docker image"
+      - docker build -t $REPOSITORY_URI:$IMAGE_TAG .
+      - docker tag $REPOSITORY_URI:$IMAGE_TAG $REPOSITORY_URI:latest
+
+  post_build:
+    commands:
+      - echo "Pushing Docker image to ECR"
+      - docker push $REPOSITORY_URI:$IMAGE_TAG
+      - docker push $REPOSITORY_URI:latest
+      - printf '[{"name":"%s","imageUri":"%s"}]' $CONTAINER_NAME $REPOSITORY_URI:$IMAGE_TAG > imagedefinitions.json
+
+artifacts:
+  files:
+    - imagedefinitions.json
