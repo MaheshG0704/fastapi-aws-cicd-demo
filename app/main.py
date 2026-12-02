@@ -4,7 +4,7 @@ from fastapi import FastAPI
 app = FastAPI(
     title="AWS CI/CD Demo API",
     description="FastAPI application deployed on AWS ECS",
-    version="2.0.0"
+    version="3.0.0"
 )
 
 
@@ -12,9 +12,9 @@ app = FastAPI(
 @app.get("/")
 def home():
     return {
-        "message": "Welcome to AWS CI/CD Demo - Version 2.0",
+        "message": "Welcome to AWS CI/CD Demo - Version 3.0",
         "application": "FastAPI",
-        "version": "2.0"
+        "version": "3.0"
     }
 
 
@@ -32,7 +32,7 @@ def health():
 def version():
     return {
         "application": "FastAPI AWS CI/CD",
-        "version": "2.0"
+        "version": "3.0"
     }
 
 
